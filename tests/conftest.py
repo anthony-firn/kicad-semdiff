@@ -18,3 +18,14 @@ def fixture_dir(name: str) -> str:
     if not os.path.isdir(path):
         pytest.skip(f"fixture {name} not downloaded (run scripts/fetch_fixtures.py)")
     return path
+
+
+def pytest_terminal_summary(terminalreporter):
+    """Say loudly when the real-board tests did not run."""
+    absent = sorted(f["name"] for f in MANIFEST if not os.path.isdir(os.path.join(CACHE, f["name"])))
+    if absent:
+        terminalreporter.write_sep(
+            "!", f"{len(absent)} of {len(MANIFEST)} fixture boards not downloaded; their tests were SKIPPED",
+            yellow=True, bold=True,
+        )
+        terminalreporter.write_line("run: python scripts/fetch_fixtures.py   (about 16 MB, pinned and checked by SHA-256)")

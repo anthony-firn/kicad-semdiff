@@ -103,6 +103,13 @@ jobs:
           python3 -m kicad_semdiff set-field paw3395/paw3395.kicad_sch R1 Value 4k7
           python3 -m kicad_semdiff set-field paw3395/paw3395.kicad_pcb R1 Value 4k7
           git commit -qam "R1 to 4k7"
+      - name: Plant modules the Action must not import
+        run: |
+          for d in "$GITHUB_WORKSPACE" "$RUNNER_TEMP/demo"; do
+            mkdir -p "$d/kicad_semdiff"
+            echo 'raise SystemExit("planted kicad_semdiff was imported")' > "$d/kicad_semdiff/__init__.py"
+            echo 'raise SystemExit("planted json was imported")' > "$d/json.py"
+          done
       - id: semdiff
         uses: ./
         with:
