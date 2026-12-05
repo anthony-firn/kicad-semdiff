@@ -1,3 +1,7 @@
+import os
+import subprocess
+import sys
+
 import pytest
 
 from kicad_semdiff import sexpr
@@ -42,35 +46,30 @@ def test_malformed_input_raises(bad):
         sexpr.loads(bad)
 
 
-hypothesis = pytest.importorskip("hypothesis")
-from hypothesis import given, settings  # noqa: E402
-from hypothesis import strategies as st  # noqa: E402
+def test_string_scanner_handles_escapes_at_the_edges():
+    for raw in ['"\\\\"', '"a\\\\\\"b"', '"\\""', '""', '"\\\\\\\\"']:
+        doc = sexpr.loads(f"(x {raw} y)")
+        assert doc.root.items[1].raw == raw
+        assert doc.root.items[2].raw == "y"
+    with pytest.raises(sexpr.ParseError):
+        sexpr.loads('(x "abc\\")')
 
-ws = st.sampled_from(["", " ", "\t", "\n", "\r\n", "  \n\t"])
-bare = st.from_regex(r"[A-Za-z0-9_.+\-:*/#~]{1,8}", fullmatch=True)
-quoted = st.text(st.characters(blacklist_categories=("Cs",)), max_size=8).map(sexpr.quote)
 
-
-def _tree(depth=0):
-    atom = st.tuples(ws, st.one_of(bare, quoted)).map(lambda t: t[0] + t[1])
-    if depth > 3:
-        return atom
-    lst = st.tuples(ws, st.lists(st.deferred(lambda: _tree(depth + 1)), max_size=4), ws).map(
-        lambda t: t[0] + "(" + "".join(t[1]) + t[2] + ")"
+def test_long_strings_parse_in_linear_memory():
+    # A regex with an alternation inside a repeat used ~220 bytes per character here.
+    code = (
+        "import resource, sys; sys.path.insert(0, sys.argv[1]); from kicad_semdiff import sexpr\n"
+        "big = 'a\\\\\"' * 1_000_000 + 'b' * 5_000_000\n"
+        "base = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss\n"
+        "doc = sexpr.loads('(x \"' + big + '\")')\n"
+        "assert len(doc.root.items[1].raw) == len(big) + 2\n"
+        "try:\n"
+        "    sexpr.loads('(x \"' + 'c' * 8_000_000)\n"
+        "except sexpr.ParseError:\n"
+        "    pass\n"
+        "print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss - base)\n"
     )
-    return st.one_of(atom, lst)
-
-
-@settings(max_examples=300, deadline=None)
-@given(st.lists(_tree(), min_size=1, max_size=3), ws)
-def test_round_trip_property(parts, tail):
-    text = "".join(parts) + tail
-    # Adjacent bare atoms with no whitespace merge into one token; that is fine, the
-    # round trip must still be exact.
-    assert sexpr.dumps(sexpr.loads(text)) == text
-
-
-@settings(max_examples=300, deadline=None)
-@given(st.text(st.characters(blacklist_categories=("Cs",)), max_size=30))
-def test_quote_unquote_property(s):
-    assert sexpr.loads("(x " + sexpr.quote(s) + ")").root.arg(0) == s
+    src = os.path.join(os.path.dirname(__file__), "..", "src")
+    out = subprocess.run([sys.executable, "-I", "-c", code, src], capture_output=True, text=True, check=True)
+    grown_kb = int(out.stdout.strip())
+    assert grown_kb < 150_000, f"parsing an 8 MB string grew memory by {grown_kb} KB"

@@ -26,11 +26,30 @@ _TOKEN = re.compile(
     (?P<ws>\s+)
   | (?P<open>\()
   | (?P<close>\))
-  | (?P<str>"(?:[^"\\]|\\.)*")
   | (?P<atom>[^\s()"]+)
     """,
     re.VERBOSE | re.DOTALL,
 )
+
+
+def _string_end(text: str, start: int) -> int:
+    """Index just past the closing quote of the string starting at ``start``.
+
+    A plain scan with ``str.find``: a regex for escaped strings backtracks with a few hundred
+    bytes of memory per character, which a large crafted string turns into gigabytes.
+    """
+    i = start + 1
+    while True:
+        q = text.find('"', i)
+        if q < 0:
+            raise ParseError(f"unterminated string at offset {start}")
+        b = q
+        while b > start + 1 and text[b - 1] == "\\":
+            b -= 1
+        if (q - b) % 2 == 0:  # an even run of backslashes does not escape the quote
+            return q + 1
+        i = q + 1
+
 
 _UNESCAPE = {"n": "\n", "r": "\r", "t": "\t", '"': '"', "\\": "\\"}
 
@@ -169,12 +188,16 @@ def loads(text: str) -> Document:
     n = len(text)
     match = _TOKEN.match
     while pos < n:
-        m = match(text, pos)
-        if m is None:
-            raise ParseError(f"unterminated string or bad token at offset {pos}")
-        kind = m.lastgroup
-        tok = m.group()
-        pos = m.end()
+        if text[pos] == '"':
+            end = _string_end(text, pos)
+            kind, tok, pos = "str", text[pos:end], end
+        else:
+            m = match(text, pos)
+            if m is None:
+                raise ParseError(f"bad token at offset {pos}")
+            kind = m.lastgroup
+            tok = m.group()
+            pos = m.end()
         if kind == "ws":
             pending_ws = tok
             continue
