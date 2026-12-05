@@ -119,10 +119,3 @@ def test_removed_part_whose_ref_is_reused_keeps_its_own_pins():
     assert d.old_pins["R2"] == [("1", "VCC"), ("2", "/SDA")]
     assert not d.pin_moves
 
-
-def test_markdown_makes_file_text_inert():
-    a = design([R("R1")], {})
-    b = design([R("R1", value="<img src=x> @someone | `x`")], {})
-    md = markdown(diff_designs(a, b), "board.kicad_sch")
-    assert "<img" not in md and "@someone" not in md
-    assert "&#64;someone" in md

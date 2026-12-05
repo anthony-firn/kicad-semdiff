@@ -35,6 +35,11 @@ jobs:
       - run: python scripts/fetch_fixtures.py
       - run: python -m pip install -e '.[test]'
       - run: python -m pytest -q
+      - name: Report stays inert when rendered by GitHub
+        if: matrix.python == '3.12'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/check_inert.py
 
   kicad:
     name: Agreement with KiCad ${{ matrix.kicad }}

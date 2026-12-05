@@ -2,35 +2,78 @@
 
 from __future__ import annotations
 
+import re
+import unicodedata
+
 from .diff import DesignDiff
 
 MAX_ROWS = 40
 MAX_PINS = 12
 
+# Characters that render invisibly or change how text around them reads: controls (ESC,
+# newlines), format characters (bidi overrides, zero-width), line/paragraph separators.
+_HIDDEN = {"Cc", "Cf", "Zl", "Zp", "Cs"}
+_NAMED = {"\n": "\\n", "\r": "\\r", "\t": "\\t"}
 
-def _plain(s: object) -> str:
-    """Text from a design file, made inert for a GitHub comment: no HTML, no @mentions,
-    no table breaks."""
+
+def visible(s: object) -> str:
+    """Text with hidden characters shown as escapes (``\\n``, ``\\x1b``, ``\\u202e``)."""
     s = "" if s is None else str(s)
-    return (s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-            .replace("@", "&#64;").replace("|", "&#124;").replace("\n", " ").replace("\r", " "))
+    if s.isprintable():
+        return s
+    out = []
+    for ch in s:
+        if ch in _NAMED:
+            out.append(_NAMED[ch])
+        elif unicodedata.category(ch) in _HIDDEN:
+            out.append(f"\\x{ord(ch):02x}" if ord(ch) < 0x100 else f"\\u{ord(ch):04x}")
+        else:
+            out.append(ch)
+    return "".join(out)
 
 
-def _code(s: object) -> str:
-    s = "" if s is None else str(s)
+def _code(s: object, cell: bool = True) -> str:
+    """Any text that comes from a design file, as an inert Markdown code span.
+
+    Inside a code span GitHub renders no HTML, links, autolinks, images or @mentions. The
+    string is shown with hidden characters escaped, and the fence is longer than any backtick
+    run inside it. In table cells every ``|`` becomes ``\\|``: GitHub splits cells before
+    parsing code spans, then turns each ``\\|`` back into ``|`` (checked against its
+    Markdown API; a backslash already before the pipe stays as it is).
+    """
+    s = visible(s)
     if s == "":
         return "*(empty)*"
-    if "`" in s or "|" in s:
-        return f"<code>{_plain(s)}</code>"
-    return f"`{s}`"
+    if cell:
+        s = s.replace("|", "\\|")
+    run = max((len(r) for r in re.findall(r"`+", s)), default=0)
+    fence = "`" * (run + 1)
+    if s[0] in "` " or s[-1] in "` ":
+        s = f" {s} "  # CommonMark strips exactly one space from each side
+    return f"{fence}{s}{fence}"
+
+
+def _pin_list(nodes, limit=MAX_PINS) -> tuple[str, int]:
+    items = [f"{r}.{p}" for r, p in nodes]
+    return ", ".join(items[:limit]), max(0, len(items) - limit)
 
 
 def _pins(nodes, limit=MAX_PINS) -> str:
-    items = [_plain(f"{r}.{p}") for r, p in nodes]
-    text = ", ".join(items[:limit])
-    if len(items) > limit:
-        text += f", … (+{len(items) - limit})"
-    return text
+    shown, more = _pin_list(nodes, limit)
+    return _code(shown) + (f", … (+{more})" if more else "")
+
+
+_OUR_LABELS = {"value", "footprint", "symbol", "DNP", "in BOM", "on board", "side", "moved", "rotation",
+               "field renamed", "copper_layers", "outline_mm"}
+
+
+def _what(w: str) -> str:
+    """A change label; custom field names come from the file."""
+    if w in _OUR_LABELS:
+        return w
+    if w.startswith("field "):
+        return "field " + _code(w[len("field "):])
+    return _code(w)
 
 
 def _plural(n: int, word: str) -> str:
@@ -90,34 +133,34 @@ def _details(title: str, rows: list[str], header: list[str] | None = None) -> li
 
 
 def markdown(d: DesignDiff, title: str) -> str:
-    out = [f"#### {_plain(title)}", "", f"**{summary_line(d)}**", ""]
+    out = [f"#### {_code(title, cell=False)}", "", f"**{summary_line(d)}**", ""]
     if d.empty:
         out.append("No component, net or BOM changes (layout-only or cosmetic edits are not shown).")
         out.append("")
     comp_rows = []
     for c in d.added:
         pins = d.new_pins.get(c.ref, [])
-        conn = ", ".join(f"{_plain(p)}→{_code(n)}" for p, n in pins[:MAX_PINS])
+        conn = ", ".join(f"{_code(p)}→{_code(n)}" for p, n in pins[:MAX_PINS])
         if len(pins) > MAX_PINS:
             conn += f", … (+{len(pins) - MAX_PINS})"
-        comp_rows.append(f"| ➕ | {_plain(c.ref)} | {_code(c.value)} · {_code(c.footprint)} | {conn} |")
+        comp_rows.append(f"| ➕ | {_code(c.ref)} | {_code(c.value)} · {_code(c.footprint)} | {conn} |")
     for c in d.removed:
         pins = d.old_pins.get(c.ref, [])
-        conn = ", ".join(f"{_plain(p)}→{_code(n)}" for p, n in pins[:MAX_PINS])
+        conn = ", ".join(f"{_code(p)}→{_code(n)}" for p, n in pins[:MAX_PINS])
         if len(pins) > MAX_PINS:
             conn += f", … (+{len(pins) - MAX_PINS})"
-        comp_rows.append(f"| ➖ | {_plain(c.ref)} | {_code(c.value)} · {_code(c.footprint)} | {'was ' + conn if conn else ''} |")
+        comp_rows.append(f"| ➖ | {_code(c.ref)} | {_code(c.value)} · {_code(c.footprint)} | {'was ' + conn if conn else ''} |")
     groups: dict[tuple, list[str]] = {}
     for c in d.changed:
-        ref = _plain(c.ref if c.ref == c.old_ref else f"{c.old_ref} → {c.ref}")
+        ref = c.ref if c.ref == c.old_ref else f"{c.old_ref} → {c.ref}"
         groups.setdefault(tuple(c.changes), []).append(ref)
     for changes, refs in groups.items():
-        what = "; ".join(f"{w}: {_code(o)} → {_code(n)}" for w, o, n in changes)
-        shown = ", ".join(refs[:20]) + (f", … ({len(refs)} parts)" if len(refs) > 20 else "")
+        what = "; ".join(f"{_what(w)}: {_code(o)} → {_code(n)}" for w, o, n in changes)
+        shown = _code(", ".join(refs[:20])) + (f", … ({len(refs)} parts)" if len(refs) > 20 else "")
         comp_rows.append(f"| ✏️ | {shown} | {what} | |")
     reann = [(o, n) for o, n in d.reannotated if not any(c.ref == n for c in d.changed)]
     if reann:
-        text = ", ".join(_plain(f"{o}→{n}") for o, n in reann[:60])
+        text = _code(", ".join(f"{o}→{n}" for o, n in reann[:60]))
         if len(reann) > 60:
             text += f", … (+{len(reann) - 60})"
         comp_rows.append(f"| 🔁 | re-annotated | {text} | |")
@@ -159,9 +202,9 @@ def markdown(d: DesignDiff, title: str) -> str:
     for b in d.bom:
         refs = []
         if b["refs_added"]:
-            refs.append("+" + _plain(", ".join(b["refs_added"])))
+            refs.append("+" + _code(", ".join(b["refs_added"])))
         if b["refs_removed"]:
-            refs.append("−" + _plain(", ".join(b["refs_removed"])))
+            refs.append("−" + _code(", ".join(b["refs_removed"])))
         bom_rows.append(
             f"| {_code(b['value'])} | {_code(b['footprint'])} | {b['old_qty']} → {b['new_qty']} | {' '.join(refs)} |"
         )
@@ -172,10 +215,10 @@ def markdown(d: DesignDiff, title: str) -> str:
         for r in d.routing
     ]
     out += _details("Routing (copper length, vias)", route_rows, ["Net", "Length mm", "Vias"])
-    board_rows = [f"| {w} | {_code(o)} | {_code(n)} |" for w, o, n in d.board]
+    board_rows = [f"| {_what(w)} | {_code(o)} | {_code(n)} |" for w, o, n in d.board]
     out += _details("Board", board_rows, ["", "Was", "Now"])
     for w in d.warnings:
-        out.append(f"> ⚠️ {_plain(w)}")
+        out.append(f"> ⚠️ {_code(w, cell=False)}")
     if d.warnings:
         out.append("")
     return "\n".join(out)
@@ -201,9 +244,9 @@ def text(d: DesignDiff, title: str) -> str:
     for nc in d.nets_renamed:
         lines.append(f"  ~ net {nc.old_name} renamed {nc.new_name}")
     for nc in d.nets_added:
-        lines.append(f"  + net {nc.new_name} ({_pins(nc.nodes)})")
+        lines.append(f"  + net {nc.new_name} ({_pin_list(nc.nodes)[0]})")
     for nc in d.nets_removed:
-        lines.append(f"  - net {nc.old_name} ({_pins(nc.nodes)})")
+        lines.append(f"  - net {nc.old_name} ({_pin_list(nc.nodes)[0]})")
     for b in d.bom:
         lines.append(f"  ~ BOM {b['value']} {b['footprint']}: {b['old_qty']} -> {b['new_qty']}")
     for r in d.routing:
@@ -212,5 +255,6 @@ def text(d: DesignDiff, title: str) -> str:
         lines.append(f"  ~ board {w}: {o} -> {n}")
     for w in d.warnings:
         lines.append(f"  ! {w}")
-    return "\n".join(lines)
+    # Terminal-safe: no escape sequences, newlines or bidi controls from the files.
+    return "\n".join(visible(line) for line in lines)
 
