@@ -50,7 +50,9 @@ def pcbnew_dump(pcb: str) -> dict:
 
 def compare_pcb(ours, theirs: dict) -> dict:
     problems = []
-    oc, tc = ours.components, theirs["components"]
+    oc = ours.components
+    # REF** / G*** footprints are logos and graphics; our reader skips them on purpose.
+    tc = {r: c for r, c in theirs["components"].items() if "*" not in r}
     for ref in sorted(set(oc) | set(tc)):
         a, b = oc.get(ref), tc.get(ref)
         if a is None or b is None:
@@ -94,20 +96,27 @@ def writeback(fx, src_dir: str, work: str, before_net, check_pcb: bool) -> dict:
     """Edit one Value in the schematic and the board, then let KiCad read the result."""
     shutil.rmtree(work, ignore_errors=True)
     shutil.copytree(src_dir, work)
-    sch = os.path.join(work, fx["schematic"])
+    root_sch = os.path.join(work, fx["schematic"])
     pcb = os.path.join(work, fx["pcb"])
-    # Pick a component with a Value field on the root sheet.
-    doc = sexpr.load(sch)
-    ref = None
-    for node in doc.root.find_all("symbol"):
-        props = {p.arg(0): p.arg(1) for p in node.find_all("property")}
-        r = props.get("Reference", "")
-        if r and not r.startswith("#") and "Value" in props:
-            ref = r
+    # Pick a component with a Value field, on the root sheet if it has one, else a sub-sheet.
+    sheets = [root_sch] + sorted(
+        os.path.join(work, f["path"]) for f in fx["files"]
+        if f["path"].endswith(".kicad_sch") and f["path"] != fx["schematic"]
+    )
+    ref = sch = doc = None
+    for sch in sheets:
+        doc = sexpr.load(sch)
+        for node in doc.root.find_all("symbol"):
+            props = {p.arg(0): p.arg(1) for p in node.find_all("property")}
+            r = props.get("Reference", "")
+            if r and not r.startswith("#") and "Value" in props:
+                ref = r
+                break
+        if ref:
             break
-    out = {"ref": ref}
+    out = {"ref": ref, "sheet": os.path.basename(sch)}
     if ref is None:
-        out["skipped"] = "no symbol on the root sheet"
+        out["skipped"] = "no symbol found"
         return out
     new_value = "SEMDIFF_EDIT"
     original = open(sch, "rb").read()
@@ -115,7 +124,7 @@ def writeback(fx, src_dir: str, work: str, before_net, check_pcb: bool) -> dict:
     sexpr.dump(doc, sch)
     edited = open(sch, "rb").read()
     changed_lines = sum(1 for a, b in zip(original.splitlines(), edited.splitlines()) if a != b)
-    after = kicad_netlist(sch, os.path.join(work, "edited.net"))
+    after = kicad_netlist(root_sch, os.path.join(work, "edited.net"))
     actual_ref = ref
     if ref not in after.components:  # multi-instance sheets: instance refs differ
         actual_ref = next((r for r, c in after.components.items() if c.value == new_value), ref)

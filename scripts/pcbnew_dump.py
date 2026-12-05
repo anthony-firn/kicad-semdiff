@@ -21,7 +21,8 @@ def main(path: str) -> None:
         comps[ref] = {
             "value": fp.GetValue(),
             "footprint": fp.GetFPIDAsString(),
-            "layer": board.GetLayerName(fp.GetLayer()),
+            # Canonical side name; GetLayerName() would return a user-renamed layer ("Front").
+            "layer": "B.Cu" if fp.IsFlipped() else "F.Cu",
             "position": [pcbnew.ToMM(pos.x), pcbnew.ToMM(pos.y), fp.GetOrientationDegrees()],
         }
         for pad in fp.Pads():
