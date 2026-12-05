@@ -154,7 +154,7 @@
 				)
 			)
 		)
-		(property "Value" "10K"
+		(property "Value" "4k7"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)

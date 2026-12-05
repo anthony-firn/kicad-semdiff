@@ -2506,7 +2506,7 @@
 			)
 		)
 	)
-	(global_label "MOTION"
+	(global_label "MOTION_N"
 		(shape input)
 		(at 158.75 95.25 0)
 		(fields_autoplaced yes)
@@ -2549,7 +2549,7 @@
 			)
 		)
 	)
-	(global_label "MOTION"
+	(global_label "MOTION_N"
 		(shape input)
 		(at 204.47 91.44 0)
 		(fields_autoplaced yes)
@@ -3459,7 +3459,7 @@
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(dnp no)
+		(dnp yes)
 		(fields_autoplaced yes)
 		(uuid "49a8470c-eda7-42bc-9752-cc5ffa7805e3")
 		(property "Reference" "C5"
@@ -3605,7 +3605,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "10K"
+		(property "Value" "4k7"
 			(at 174.2186 79.883 0)
 			(effects
 				(font
