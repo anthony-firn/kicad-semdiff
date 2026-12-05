@@ -96,12 +96,11 @@ jobs:
         with:
           fetch-depth: 0          # the base commit must be present
           persist-credentials: false
-      - uses: anthony-firn/kicad-semdiff@v0.1.0
+      - uses: anthony-firn/kicad-semdiff@210002801f27c60ef8f1124cae00e7c0702e04fe # v0.1.0
 ```
 
-Pin actions to a full commit SHA rather than a tag, which can be moved:
-`git ls-remote https://github.com/anthony-firn/kicad-semdiff v0.1.0` prints it. The action needs
-Python 3.10+ (preinstalled on GitHub's Ubuntu runners) and nothing else.
+Both actions are pinned to a full commit SHA, since a tag can be moved. The action needs Python
+3.10+ (preinstalled on GitHub's Ubuntu runners) and nothing else.
 
 It posts one comment and updates it on every push, and writes the same report to the job summary.
 Inputs: `paths`, `comment`, `summary`, `fail-on-change`, `github-token`, `comment-author`; outputs:
