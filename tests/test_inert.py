@@ -108,3 +108,11 @@ def test_sources_have_no_hidden_characters():
         body = path.read_text(encoding="utf-8")
         bad = [c for c in body if c not in "\n\t" and unicodedata.category(c) in HIDDEN]
         assert not bad, f"{path.name} contains hidden characters {bad!r}"
+
+
+def test_escapes_are_unambiguous_and_cover_invisible_letters():
+    assert visible("\\u202e") != visible("\u202e")
+    assert visible("a\\nb") == "a\\\\nb" and visible("a\nb") == "a\\nb"
+    for ch in ("\u3164", "\ufe0f", "\u0301", "\U000e0041", "\u00ad", "\u2066"):
+        assert ch not in visible(f"x{ch}y"), repr(ch)
+    assert visible("10k µF Ω ±5%") == "10k µF Ω ±5%"

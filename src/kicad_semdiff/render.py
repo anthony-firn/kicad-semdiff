@@ -10,23 +10,42 @@ from .diff import DesignDiff
 MAX_ROWS = 40
 MAX_PINS = 12
 
-# Characters that render invisibly or change how text around them reads: controls (ESC,
-# newlines), format characters (bidi overrides, zero-width), line/paragraph separators.
-_HIDDEN = {"Cc", "Cf", "Zl", "Zp", "Cs"}
-_NAMED = {"\n": "\\n", "\r": "\\r", "\t": "\\t"}
+# Characters that render invisibly or change how the text around them reads: controls (ESC,
+# newlines), format characters (bidi overrides, zero-width), line/paragraph separators, and
+# combining marks (they draw on the character before them).
+_HIDDEN = {"Cc", "Cf", "Zl", "Zp", "Cs", "Mn", "Me"}
+_NAMED = {"\\": "\\\\", "\n": "\\n", "\r": "\\r", "\t": "\\t"}
+# Unicode Default_Ignorable_Code_Point (DerivedCoreProperties.txt): drawn as nothing, whatever
+# their general category (U+3164 HANGUL FILLER is a letter, U+FE0F a variation selector).
+_IGNORABLE = (
+    (0x00AD, 0x00AD), (0x034F, 0x034F), (0x061C, 0x061C), (0x115F, 0x1160), (0x17B4, 0x17B5),
+    (0x180B, 0x180F), (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0x3164, 0x3164),
+    (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF), (0xFFA0, 0xFFA0), (0xFFF0, 0xFFF8), (0x1BCA0, 0x1BCA3),
+    (0x1D173, 0x1D17A), (0xE0000, 0xE0FFF),
+)
+
+
+def _hidden(ch: str) -> bool:
+    cp = ord(ch)
+    return unicodedata.category(ch) in _HIDDEN or any(a <= cp <= b for a, b in _IGNORABLE)
 
 
 def visible(s: object) -> str:
-    """Text with hidden characters shown as escapes (``\\n``, ``\\x1b``, ``\\u202e``)."""
+    """Text with hidden characters shown as escapes (``\\n``, ``\\x1b``, ``\\u202e``).
+
+    A backslash is shown doubled, so text that already reads ``\\u202e`` in the file cannot
+    pass for an escaped character.
+    """
     s = "" if s is None else str(s)
-    if s.isprintable():
+    if s.isascii() and s.isprintable() and "\\" not in s:
         return s
     out = []
     for ch in s:
         if ch in _NAMED:
             out.append(_NAMED[ch])
-        elif unicodedata.category(ch) in _HIDDEN:
-            out.append(f"\\x{ord(ch):02x}" if ord(ch) < 0x100 else f"\\u{ord(ch):04x}")
+        elif _hidden(ch):
+            cp = ord(ch)
+            out.append(f"\\x{cp:02x}" if cp < 0x100 else f"\\u{cp:04x}" if cp < 0x10000 else f"\\U{cp:08x}")
         else:
             out.append(ch)
     return "".join(out)

@@ -24,6 +24,8 @@ PAYLOADS = [
     " padded ",
     "*emph* _u_ ~~s~~ #1 GH-1 :+1: $x$",
     "</td></tr><tr><td>",
+    "typed \\u202e vs real \u202e",  # literal backslash text must not look like an escape
+    "x\u3164y\ufe0f e\u0301 \U000e0041\u034f",  # Hangul filler, variation selector, combining, tag
 ]
 
 TITLE = "board\n@octocat [x](https://evil.example).kicad_sch"
