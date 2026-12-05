@@ -157,3 +157,31 @@ def test_self_reference_and_fan_out_are_bounded(tmp_path, monkeypatch):
     s = sch.Schematic(top.write(tmp_path, "top.kicad_sch"))
     assert len(s.instances) == 50
     assert any("more than 50 sheet instances" in w for w in s.warnings)
+
+
+def test_heavy_repeated_sheets_stop_at_the_work_cap(tmp_path):
+    # 100 x 100 instances of a 100-resistor sheet: ~130 KB of files, ~3.7M item instances
+    # (minutes and GBs) without the cap.
+    import time
+
+    import kicad_semdiff.schematic as sch
+
+    leaf = Sheet()
+    for i in range(100):
+        leaf.symbol("Device:R", f"R{i}", "1k", 10 * i, 100)
+        leaf.label("local", f"N{i}", 10 * i, 96.19)
+    leaf.write(tmp_path, "leaf.kicad_sch")
+    mid = Sheet()
+    for i in range(100):
+        mid.sheet(f"L{i}", "leaf.kicad_sch", [], x=10 * i)
+    mid.write(tmp_path, "mid.kicad_sch")
+    top = Sheet()
+    for i in range(100):
+        top.sheet(f"M{i}", "mid.kicad_sch", [], x=10 * i)
+    start = time.monotonic()
+    s = sch.Schematic(top.write(tmp_path, "top.kicad_sch"))
+    d = s.netlist()
+    assert s.item_instances <= sch.MAX_ITEM_INSTANCES
+    assert len(s.instances) < 2000 and len(d.nets) <= sch.MAX_ITEM_INSTANCES // 2
+    assert any("design too large" in w for w in d.warnings)
+    assert time.monotonic() - start < 60

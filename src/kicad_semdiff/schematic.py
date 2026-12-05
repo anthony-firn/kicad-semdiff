@@ -467,6 +467,14 @@ class _Instance:
 
 MAX_SHEET_INSTANCES = 10_000
 MAX_SHEET_DEPTH = 64
+# Total work across the hierarchy: symbols plus connectable items (pins, wires, labels, ...)
+# counted once per sheet instance. A large real design is ~50k; repeated heavy sheets could
+# otherwise make a few hundred KB of files cost minutes and gigabytes.
+MAX_ITEM_INSTANCES = 500_000
+
+
+def _weight(scr: "Screen") -> int:
+    return len(scr.symbols) + sum(len(c) for c in scr.comp_items)
 
 
 def _resolve_sheet_file(parent_path: str, root_dir: str, name: str) -> tuple[str | None, str]:
@@ -500,6 +508,7 @@ class Schematic:
         self.screens: dict[str, Screen] = {}
         self.instances: list[_Instance] = []
         self.warnings: list[str] = []
+        self.item_instances = 0
         root = self._screen(self.root_path)
         self._walk(root, "/" + root.uuid, "/", 0, True, frozenset())
         versions = sorted({s.version for s in self.screens.values()})
@@ -524,6 +533,7 @@ class Schematic:
         idx = len(self.instances)
         inst = _Instance(scr, kiid, human, depth, on_board)
         self.instances.append(inst)
+        self.item_instances += _weight(scr)
         seen = seen | {scr.path}
         for si, sh in enumerate(scr.sheets):
             path, why = _resolve_sheet_file(scr.path, self.root_dir, sh.file)
@@ -539,8 +549,15 @@ class Schematic:
             if len(self.instances) >= MAX_SHEET_INSTANCES:
                 self._warn_once(f"more than {MAX_SHEET_INSTANCES} sheet instances; the rest skipped")
                 break
+            child = self._screen(path)
+            if self.item_instances + _weight(child) > MAX_ITEM_INSTANCES:
+                self._warn_once(
+                    f"design too large: more than {MAX_ITEM_INSTANCES} symbol, pin, wire and label "
+                    "instances across the sheet hierarchy; the rest skipped"
+                )
+                continue
             ci = self._walk(
-                self._screen(path), f"{kiid}/{sh.uuid}", f"{human}{sh.name}/", depth + 1,
+                child, f"{kiid}/{sh.uuid}", f"{human}{sh.name}/", depth + 1,
                 on_board and sh.on_board, seen,
             )
             inst.children.append((si, ci))
