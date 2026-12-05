@@ -96,7 +96,7 @@ jobs:
         with:
           fetch-depth: 0          # the base commit must be present
           persist-credentials: false
-      - uses: anthony-firn/kicad-semdiff@210002801f27c60ef8f1124cae00e7c0702e04fe # v0.1.0
+      - uses: anthony-firn/kicad-semdiff@635f161b9ef59f4d2b57a15d4349841d60aa5284 # v0.1.1
 ```
 
 Both actions are pinned to a full commit SHA, since a tag can be moved. The action needs Python
