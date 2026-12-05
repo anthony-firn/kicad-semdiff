@@ -285,3 +285,27 @@ def text(d: DesignDiff, title: str) -> str:
     # Terminal-safe: no escape sequences, newlines or bidi controls from the files.
     return "\n".join(visible(line) for line in lines)
 
+
+COMMENT_MARKER = "<!-- kicad-semdiff -->"
+COMMENT_LIMIT = 60_000  # bytes; GitHub caps a comment at 65,536 characters
+
+
+def comment_body(report: str, run_url: str, limit: int = COMMENT_LIMIT) -> str:
+    """The pull-request comment: marker, report (cut to fit) and footer.
+
+    The cut falls at a line end, so no code span is left open (every one is on a single
+    line), and any ``<details>`` block left open is closed, so the note and footer show.
+    """
+    out = [COMMENT_MARKER]
+    data = report.encode("utf-8")
+    if len(data) > limit:
+        lines = data[:limit].decode("utf-8", "ignore").split("\n")[:-1]  # drop the partial line
+        out += lines
+        still_open = sum(l.startswith("<details>") for l in lines) - sum(l.startswith("</details>") for l in lines)
+        for _ in range(max(0, still_open)):
+            out += ["", "</details>"]
+        out += ["", f"… truncated, full report: {run_url}"]
+    else:
+        out.append(report.rstrip("\n"))
+    out += ["", f"<sub>[kicad-semdiff](https://github.com/anthony-firn/kicad-semdiff) · [run]({run_url})</sub>", ""]
+    return "\n".join(out)

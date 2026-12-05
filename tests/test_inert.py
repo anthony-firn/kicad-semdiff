@@ -116,3 +116,29 @@ def test_escapes_are_unambiguous_and_cover_invisible_letters():
     for ch in ("\u3164", "\ufe0f", "\u0301", "\U000e0041", "\u00ad", "\u2066"):
         assert ch not in visible(f"x{ch}y"), repr(ch)
     assert visible("10k µF Ω ±5%") == "10k µF Ω ±5%"
+
+
+def test_comment_body_cut_closes_details_and_keeps_code_spans_whole():
+    from kicad_semdiff.diff import diff_designs as dd
+    from kicad_semdiff.model import Component, Design
+    from kicad_semdiff.render import COMMENT_MARKER, comment_body, markdown
+
+    a, b = Design(kind="schematic"), Design(kind="schematic")
+    for i in range(300):  # > 40 rows: the Components table is a collapsed <details> block
+        r = f"R{i}"
+        a.components[r] = Component(ref=r, value="10k", keys=[f"/k/{r}"])
+        b.components[r] = Component(ref=r, value=f"{i} @octocat [x](https://evil.example) µΩ", keys=[f"/k/{r}"])
+    report = markdown(dd(a, b), "board.kicad_sch")
+    assert "<details>" in report and len(report.encode()) > 20_000
+    for limit in (5_000, 5_001, 5_002, 5_003, 12_345):
+        body = comment_body(report, "https://example.invalid/run", limit=limit)
+        lines = body.split("\n")
+        assert lines[0] == COMMENT_MARKER
+        assert body.count("<details>") == body.count("</details>")
+        assert lines.index("</details>") < lines.index("… truncated, full report: https://example.invalid/run")
+        assert lines[-2].startswith("<sub>[kicad-semdiff]")
+        outside, _ = parse("\n".join(lines[1:-4]))
+        assert not [o for o in outside if "@" in o or "[" in o], "a cut left text outside a code span"
+
+    short = comment_body("#### x\n\n**no semantic changes**\n", "u")
+    assert short.split("\n")[1:4] == ["#### x", "", "**no semantic changes**"] and "truncated" not in short

@@ -95,6 +95,7 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.github-token }}
         AUTHOR: ${{ inputs.comment-author }}
+        ACTION_SRC: ${{ github.action_path }}/src
         PR: ${{ github.event.pull_request.number }}
         REPORT: ${{ steps.diff.outputs.report }}
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -102,21 +103,9 @@ runs:
         set -euo pipefail
         cd "$RUNNER_TEMP"
         export MARKER='<!-- kicad-semdiff -->'
-        marker=$MARKER
         body_file="$RUNNER_TEMP/kicad-semdiff-comment.md"
-        {
-          echo "$marker"
-          # GitHub caps comments at 65536 characters; the job summary keeps the full report.
-          # Cut at a line end: every code span is on one line, so none is left open.
-          if [ "$(wc -c < "$REPORT")" -gt 60000 ]; then
-            head -c 60000 "$REPORT" | sed '$d'
-            echo; echo "… truncated, full report: $RUN_URL"
-          else
-            cat "$REPORT"
-          fi
-          echo
-          echo "<sub>[kicad-semdiff](https://github.com/anthony-firn/kicad-semdiff) · [run]($RUN_URL)</sub>"
-        } > "$body_file"
+        python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); from kicad_semdiff.render import comment_body; sys.stdout.buffer.write(comment_body(open(sys.argv[2], encoding="utf-8").read(), sys.argv[3]).encode("utf-8"))' \
+          "$ACTION_SRC" "$REPORT" "$RUN_URL" > "$body_file"
         # Only our own earlier comment: anyone can post a comment that starts with the marker.
         id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
                --jq '.[] | select(.user.login == env.AUTHOR and (.body | startswith(env.MARKER))) | .id' | head -n 1)
