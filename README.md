@@ -5,10 +5,11 @@ footprints, BOM lines and which pins are on which net.** It reads KiCad 8/9 `.ki
 `.kicad_pcb` files directly (no KiCad install needed), compares two git revisions, and a GitHub
 Action posts the result on the pull request.
 
-Text diffs of KiCad files are unreadable, and picture diffs (KiRI, KiDiff, kicadiff) show *where*
-something moved but not *what it means electrically*. kicad-semdiff resolves the schematic's
-connectivity the way KiCad does, then compares nets by their pins, so a renamed net shows as a
-rename, a re-annotated part as a re-annotation, and a pin that moved to another net as exactly that.
+Text diffs of KiCad files are unreadable, and the open-source picture diffs (KiRI, KiDiff,
+kicadiff) show *where* something moved but not *what it means electrically*. kicad-semdiff resolves
+the schematic's connectivity the way KiCad does, then compares nets by their pins, so a renamed net
+shows as a rename, a re-annotated part as a re-annotation, and a pin that moved to another net as
+exactly that.
 
 ## Example
 
@@ -18,23 +19,23 @@ rename, a re-annotated part as a re-annotation, and a pin that moved to another 
 `kicad-semdiff git --base 04e6e3b --head 3c4495f` reports:
 
 > **components: 4 added; nets: 5 gained/lost pins; 1 BOM line changed**
-> 
+>
 > **Components**
-> 
+>
 > |  | Ref | Change | Connections |
 > |---|---|---|---|
-> | ➕ | R32 | `10k` · *(empty)* | 1→`/LOUT`, 2→`GND` |
-> | ➕ | R33 | `10k` · *(empty)* | 1→`/~{LOUT}`, 2→`GND` |
-> | ➕ | R34 | `10k` · *(empty)* | 1→`/LSET`, 2→`GND` |
-> | ➕ | R35 | `10k` · *(empty)* | 1→`/LRESET`, 2→`GND` |
-> 
+> | ➕ | `R32` | `10k` · *(empty)* | `1`→`/LOUT`, `2`→`GND` |
+> | ➕ | `R33` | `10k` · *(empty)* | `1`→`/~{LOUT}`, `2`→`GND` |
+> | ➕ | `R34` | `10k` · *(empty)* | `1`→`/LSET`, `2`→`GND` |
+> | ➕ | `R35` | `10k` · *(empty)* | `1`→`/LRESET`, `2`→`GND` |
+>
 > 5 nets changed only by the pins of parts added or removed above.
-> 
+>
 > **BOM**
-> 
+>
 > | Value | Footprint | Qty | Refs |
 > |---|---|---|---|
-> | `10k` | *(empty)* | 0 → 4 | +R32, R33, R34, R35 |
+> | `10k` | *(empty)* | 0 → 4 | +`R32, R33, R34, R35` |
 
 The footprint is empty because the upstream commit left it empty; a reviewer would catch that here.
 
@@ -45,23 +46,23 @@ removed and 36 added nets. J9 was deleted and placed again as J7, so it shows as
 addition (excerpt):
 
 > **components: 1 added, 1 removed; nets: 36 renamed, 3 gained/lost pins**
-> 
+>
 > **Components**
-> 
+>
 > |  | Ref | Change | Connections |
 > |---|---|---|---|
-> | ➕ | J7 | `TEMP1` · `Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical` | 1→`/+3.3vSB`, 2→`/Environment/T2_DATA`, 3→`GND` |
-> | ➖ | J9 | `TEMP1` · `Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical` | was 1→`/+3.3vSB`, 2→`/T2_DATA`, 3→`GND` |
-> 
+> | ➕ | `J7` | `TEMP1` · `Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical` | `1`→`/+3.3vSB`, `2`→`/Environment/T2_DATA`, `3`→`GND` |
+> | ➖ | `J9` | `TEMP1` · `Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical` | was `1`→`/+3.3vSB`, `2`→`/T2_DATA`, `3`→`GND` |
+>
 > **Nets**
-> 
+>
 > |  | Net | Pins |
 > |---|---|---|
-> | renamed | `/FAN_ALERT` → `/Environment/ALERT` | U1.13, U6.8 |
-> | renamed | `/Fan Controller/PWM` → `/Environment/PWM` | FAN1.4, FAN2.4, FAN3.4, FAN4.4, FAN5.4, U6.5 |
-> | renamed | `/FAN_SCL` → `/Environment/SCL` | U1.12, U6.2 |
-> | renamed | `/FAN_SDA` → `/Environment/SDA` | U1.11, U6.1 |
-> | renamed | `/T1_DATA` → `/Environment/T1_DATA` | R31.1, U1.29, U8.1 |
+> | renamed | `/FAN_ALERT` → `/Environment/ALERT` | `U1.13, U6.8` |
+> | renamed | `/Fan Controller/PWM` → `/Environment/PWM` | `FAN1.4, FAN2.4, FAN3.4, FAN4.4, FAN5.4, U6.5` |
+> | renamed | `/FAN_SCL` → `/Environment/SCL` | `U1.12, U6.2` |
+> | renamed | `/FAN_SDA` → `/Environment/SDA` | `U1.11, U6.1` |
+> | renamed | `/T1_DATA` → `/Environment/T1_DATA` | `R31.1, U1.29, U8.1` |
 > | … | *(31 more renames)* | |
 
 The example board files are CERN-OHL-P-2.0, © their authors.
@@ -91,16 +92,39 @@ jobs:
   kicad-diff:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0          # the base commit must be present
           persist-credentials: false
-      - uses: anthony-firn/kicad-semdiff@main
+      - uses: anthony-firn/kicad-semdiff@v0.1.0
 ```
 
+Pin actions to a full commit SHA rather than a tag, which can be moved:
+`git ls-remote https://github.com/anthony-firn/kicad-semdiff v0.1.0` prints it. The action needs
+Python 3.10+ (preinstalled on GitHub's Ubuntu runners) and nothing else.
+
 It posts one comment and updates it on every push, and writes the same report to the job summary.
-Inputs: `paths`, `comment`, `summary`, `fail-on-change`; outputs: `changed`, `report`, `json`.
-Pull requests from forks get a read-only token, so the comment step only warns there.
+Inputs: `paths`, `comment`, `summary`, `fail-on-change`, `github-token`, `comment-author`; outputs:
+`changed`, `report`, `json`. `changed` is `true` when anything semantic changed or a file could not
+be read. Pull requests from forks get a read-only token, so the comment step only warns there.
+
+### Security
+
+The design files in a pull request are untrusted input, and the report goes into a comment that
+other people read.
+
+- Use the `pull_request` trigger, as above. Don't run this (or any job that reads a pull request's
+  files) under `pull_request_target` or `workflow_run` with a checkout of the pull request's head:
+  those runs have a write token and the repository's secrets.
+- The action runs its Python with `-I` from an empty temporary folder, so no module in the
+  checkout can replace its code or the standard library.
+- Every string from a design file (values, footprints, references, pins, net and field names,
+  paths) is shown inside a Markdown code span, with newlines, control, bidi and zero-width
+  characters shown as escapes, so it cannot turn into links, images, HTML or @mentions. CI renders
+  [16 hostile strings](tests/crafted.py) through GitHub's own Markdown API to check this.
+- Sheet files must resolve to `.kicad_sch` files inside the project folder, and symlinks in the
+  working tree are not followed.
+- It only edits a comment that `github-actions[bot]` wrote with its marker.
 
 ## Checked against KiCad itself
 
@@ -132,7 +156,7 @@ Result with KiCad 9.0.9 (KiCad 10.0.8 gives the same table):
 | [STM32 guitar pedal](https://github.com/GuitarML/GuitarPedalSTM32/tree/72dfd26114fa515f8440eb86c7d32173be304a98) (MIT) | 5 | 131/131 | 101 ✅ | 131/131 · 101 · 75/75 ✅ | ✅ |
 | [TS/Rat pedal](https://github.com/GuitarML/GuitarPedalPCBs/tree/e2fa7e1e22f4939215cfbb1d5a3df2a66068275e) (MIT) | 1 | 51/51 | 86 ✅ | 51/51 · 85 · 49/49 ✅ | ✅ |
 
-692 of 692 schematic nets and 730 of 730 footprints agree. The boards cover KiCad 8 and 9 files,
+692 of 692 schematic nets and 730 of 730 footprints[^refs] agree. The boards cover KiCad 8 and 9 files,
 hierarchical sheets, local, global and hierarchical labels, rotated and mirrored symbols,
 multi-unit op-amps, power symbols and no-connect flags. They have no buses (see Limits).
 
@@ -140,6 +164,25 @@ The unit tests (`pytest`) also check that every fixture file round-trips byte fo
 board diffed against itself is empty, and that scripted edits (value, footprint, DNP, label rename,
 pin moved to another net, re-annotation) come out as exactly that change. Small synthetic
 schematics cover the connectivity rules one by one.
+
+[^refs]: Footprints are compared by reference. The 157 footprints whose reference contains `*`
+    (`REF**`, `G***`: cut-outs, mounting holes and logos on OpenJBOD, VESC 6 and BFO-9000) are
+    not parts; kicad-semdiff skips them and the check drops them from KiCad's side too. Where a
+    board reuses a reference (`H4` on BFO-9000; `CAN` and `swGnd` on two others), one footprint per
+    reference is compared on both sides.
+
+## Develop
+
+```sh
+git clone https://github.com/anthony-firn/kicad-semdiff && cd kicad-semdiff
+python -m pip install -e '.[test]'
+python scripts/fetch_fixtures.py     # the 8 pinned boards, about 16 MB, into fixtures/cache
+python -m pytest
+```
+
+Without the fixture boards, their tests are skipped and pytest says so at the end of the run. The
+comparison with KiCad needs KiCad 9 (`kicad-cli` and its `pcbnew` Python module):
+`python3 scripts/oracle.py --out oracle-results`. CI runs it on every push.
 
 ## Limits
 
