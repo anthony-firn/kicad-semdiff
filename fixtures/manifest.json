@@ -1,0 +1,237 @@
+{
+ "fixtures": [
+  {
+   "name": "adf4158",
+   "repo": "daniestevez/ADF4158_PCB",
+   "commit": "da14144caf7b5aac27e8aff3c27dd1bad9d9071d",
+   "license": "CERN-OHL-P-2.0",
+   "license_files": [
+    "LICENSE.txt"
+   ],
+   "schematic": "ADF4158_PCB.kicad_sch",
+   "pcb": "ADF4158_PCB.kicad_pcb",
+   "files": [
+    {
+     "path": "ADF4158_PCB.kicad_pcb",
+     "sha256": "102ad788f0ca5ed6c33900a051fa48886a0d4708133733f8a2f73c2cbdf9ff33",
+     "bytes": 1084972
+    },
+    {
+     "path": "ADF4158_PCB.kicad_pro",
+     "sha256": "ea25428f916c5de7c26e8e44d765e5b993c0dd8737e12dbf4dc5fa10af2c3496",
+     "bytes": 16160
+    },
+    {
+     "path": "ADF4158_PCB.kicad_sch",
+     "sha256": "a2ea30093028abea0969ecb4ee901d56bbbf9e1a36fce7d84cba680436e97b56",
+     "bytes": 8494
+    },
+    {
+     "path": "adf4158_hmc391.kicad_sch",
+     "sha256": "9c7b52f97d696aa9ec54cf1479b09affedae196f6c46fda14c23ac0304b88d1d",
+     "bytes": 187964
+    },
+    {
+     "path": "connectors.kicad_sch",
+     "sha256": "5fb75e9cb9389d692fbb44c67c00d764cb2a5e900669b91ed5322b2f3b1aabc8",
+     "bytes": 34753
+    },
+    {
+     "path": "power.kicad_sch",
+     "sha256": "f518c263048d2c14e960694c101b46d417a35e28e7a53e343cdf4ab188b05e7c",
+     "bytes": 158682
+    }
+   ]
+  },
+  {
+   "name": "openjbod-rp2040",
+   "repo": "OpenJBOD/rp2040",
+   "commit": "4d657ca34d95ce67ebfae65a99e9a0d66d440883",
+   "license": "CERN-OHL-P-2.0",
+   "license_files": [
+    "LICENSE.md"
+   ],
+   "schematic": "OpenJBOD-RP2040.kicad_sch",
+   "pcb": "OpenJBOD-RP2040.kicad_pcb",
+   "files": [
+    {
+     "path": "Environment.kicad_sch",
+     "sha256": "029cc01bbfabc3200f933ff003194d67f7df27942c52de671e28117b8e85ded4",
+     "bytes": 122061
+    },
+    {
+     "path": "FanController.kicad_sch",
+     "sha256": "9eaa7b0bf1ffdaf2f954e44a5cc2c1a809228ad413d0e1d280e0dab2aa778976",
+     "bytes": 67939
+    },
+    {
+     "path": "MCU.kicad_sch",
+     "sha256": "b5ed3a11efc1bc1e646755a246e3080828d76e0bd0b2757783dfcb6e6dbd374e",
+     "bytes": 150027
+    },
+    {
+     "path": "OpenJBOD-RP2040.kicad_pcb",
+     "sha256": "7943ac78dcc78a2e403382262641df8a3d2a0f1caf413cc547663a61f4ffc2f6",
+     "bytes": 2202247
+    },
+    {
+     "path": "OpenJBOD-RP2040.kicad_pro",
+     "sha256": "52079698f5056dc162cef8a657ba42fe0c67142b04924cc7cbc671482e19558f",
+     "bytes": 17126
+    },
+    {
+     "path": "OpenJBOD-RP2040.kicad_sch",
+     "sha256": "0ad5de4739905c61260e3b39f1fd521951ff64c0af3584a63efffa20dbff8aaa",
+     "bytes": 99690
+    },
+    {
+     "path": "Power.kicad_sch",
+     "sha256": "254f236cf9ce2599ed2e57de7252d144f8863ea5ac916fb8cc798fca3750f6c1",
+     "bytes": 120153
+    },
+    {
+     "path": "W5500.kicad_sch",
+     "sha256": "bdab1efd859c716de63c65764308adbd8d66d0efda3a840392540008fe7f523f",
+     "bytes": 148205
+    }
+   ]
+  },
+  {
+   "name": "vesc6",
+   "repo": "craigg96/VESC6_OPEN_HARDWARE",
+   "commit": "1a11171913bd54e77269862e8c9f013df70e8481",
+   "license": "MIT",
+   "license_files": [
+    "LICENSE"
+   ],
+   "schematic": "VESC6_OPEN_HARDWARE.kicad_sch",
+   "pcb": "VESC6_OPEN_HARDWARE.kicad_pcb",
+   "files": [
+    {
+     "path": "CAN.kicad_sch",
+     "sha256": "2d5d0dcdf9dd5acb32feca8b98d8127b6a58a61d7e684e40c8a14a42041bff3d",
+     "bytes": 30356
+    },
+    {
+     "path": "DRV8301.kicad_sch",
+     "sha256": "5d1d19ed08165faf32ee561cd97f4a46f3e464e1bd00924771c890dc529bc3bb",
+     "bytes": 167672
+    },
+    {
+     "path": "IMU.kicad_sch",
+     "sha256": "9104eacaaf845de1ab86e7b06e1289615454904a763cc689e83606449fd647c7",
+     "bytes": 33422
+    },
+    {
+     "path": "VESC6_OPEN_HARDWARE.kicad_pcb",
+     "sha256": "733377b69100d78837016716c6fb681a1677b9acdc3cbedf675e1068698b85db",
+     "bytes": 1780430
+    },
+    {
+     "path": "VESC6_OPEN_HARDWARE.kicad_pro",
+     "sha256": "156fb62d62f069647491320f1508cb9b7a98ae5e6ae5a8f5905ef6a5edf3138c",
+     "bytes": 16880
+    },
+    {
+     "path": "VESC6_OPEN_HARDWARE.kicad_sch",
+     "sha256": "e36746937c593a4b24ae3a52a340210ad5a5b22117aad24ea3f68b49dab474f5",
+     "bytes": 110799
+    },
+    {
+     "path": "mcu.kicad_sch",
+     "sha256": "841d3dea69ab868925f6ed28b3f2f4b46c15047051322f3ef76210b81f15c979",
+     "bytes": 285561
+    },
+    {
+     "path": "power.kicad_sch",
+     "sha256": "8a3eb5104f02926570bcac10ab84578d8fe8a1ce08ecc305772f18cdc417f5a9",
+     "bytes": 144881
+    }
+   ]
+  },
+  {
+   "name": "mikoto",
+   "repo": "zhiayang/mikoto",
+   "commit": "86318f6c69495b8308354b6393d85229177b26ae",
+   "license": "Apache-2.0",
+   "license_files": [
+    "LICENSE"
+   ],
+   "schematic": "mikoto.kicad_sch",
+   "pcb": "mikoto.kicad_pcb",
+   "files": [
+    {
+     "path": "mikoto.kicad_pcb",
+     "sha256": "6ebffedcfff4d72b975395318207c9c282b335294b074108e8a3272b0d5bc31a",
+     "bytes": 793728
+    },
+    {
+     "path": "mikoto.kicad_pro",
+     "sha256": "64d9b2af55a31e62a0722d106fcc82d8e1d3c8309be2d32cb616857f37c4c117",
+     "bytes": 16065
+    },
+    {
+     "path": "mikoto.kicad_sch",
+     "sha256": "f6b7eaf6b670dfc1e6da778fea3700b7a27b0f05e52593459fca52ca8de02c82",
+     "bytes": 321002
+    }
+   ]
+  },
+  {
+   "name": "bfo9000",
+   "repo": "keebio/bfo9000-pcb",
+   "commit": "984cb91ef5d5e1b03571d9ab189e3f19bce9ca7e",
+   "license": "MIT",
+   "license_files": [
+    "LICENSE.txt"
+   ],
+   "schematic": "bfo9000.kicad_sch",
+   "pcb": "bfo9000.kicad_pcb",
+   "files": [
+    {
+     "path": "bfo9000.kicad_pcb",
+     "sha256": "baca2b7cdf259357cbc1fb810fab5610e5ee843bd5751e54fdc47e96e3b2285f",
+     "bytes": 3158625
+    },
+    {
+     "path": "bfo9000.kicad_pro",
+     "sha256": "e84e38f59095e40acc152b54c1032323eb28663854c7190c6192c74aa3ec6ff7",
+     "bytes": 15669
+    },
+    {
+     "path": "bfo9000.kicad_sch",
+     "sha256": "6878e2eb76e39c4228ab20ce5db6a25a5975c67cfeba4084aeb4cfccd2c27fe4",
+     "bytes": 228777
+    }
+   ]
+  },
+  {
+   "name": "paw3395",
+   "repo": "badjeff/paw3395-pcb",
+   "commit": "b71e346fc04ef18c26e0e8638ce0333395d41a14",
+   "license": "CERN-OHL-P-2.0",
+   "license_files": [
+    "LICENSE"
+   ],
+   "schematic": "paw3395.kicad_sch",
+   "pcb": "paw3395.kicad_pcb",
+   "files": [
+    {
+     "path": "paw3395.kicad_pcb",
+     "sha256": "c2e8cebd0da804eb3912c6559ad6b3e725c1b29f744d616e1ebb22f1229f7740",
+     "bytes": 204947
+    },
+    {
+     "path": "paw3395.kicad_pro",
+     "sha256": "4a0b352b482dd49a22aeea5599c44444e2d1dfad2ac77880c63152002445cdad",
+     "bytes": 14539
+    },
+    {
+     "path": "paw3395.kicad_sch",
+     "sha256": "ef0cb4a88b019935d896e1851cb4c4e6c4a443e04a65a182e4e3a980b428ea15",
+     "bytes": 74016
+    }
+   ]
+  }
+ ]
+}

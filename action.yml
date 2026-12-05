@@ -1,0 +1,112 @@
+name: KiCad semantic diff
+description: >-
+  Post what changed in KiCad 8/9 schematics and boards on a pull request: parts, values,
+  footprints, BOM lines and net connectivity, read straight from the files.
+branding:
+  icon: cpu
+  color: green
+
+inputs:
+  base:
+    description: Base revision. Defaults to the pull request base commit.
+    default: ${{ github.event.pull_request.base.sha }}
+  head:
+    description: Head revision. Defaults to the pull request head commit.
+    default: ${{ github.event.pull_request.head.sha }}
+  paths:
+    description: Space-separated files or folders to limit the diff to (default all).
+    default: ""
+  repo:
+    description: Path of the git checkout (fetch-depth 0 so the base commit is present).
+    default: "."
+  comment:
+    description: Post or update one sticky comment on the pull request ("true"/"false").
+    default: "true"
+  summary:
+    description: Also write the report to the job summary ("true"/"false").
+    default: "true"
+  fail-on-change:
+    description: Fail the step when anything semantic changed ("true"/"false").
+    default: "false"
+  github-token:
+    description: Token used to comment (needs pull-requests write).
+    default: ${{ github.token }}
+
+outputs:
+  changed:
+    description: '"true" when any schematic or board changed semantically.'
+    value: ${{ steps.diff.outputs.changed }}
+  report:
+    description: Path of the Markdown report.
+    value: ${{ steps.diff.outputs.report }}
+  json:
+    description: Path of the JSON report.
+    value: ${{ steps.diff.outputs.json }}
+
+runs:
+  using: composite
+  steps:
+    - id: diff
+      shell: bash
+      env:
+        IN_BASE: ${{ inputs.base }}
+        IN_HEAD: ${{ inputs.head }}
+        IN_PATHS: ${{ inputs.paths }}
+        IN_REPO: ${{ inputs.repo }}
+        IN_SUMMARY: ${{ inputs.summary }}
+        PYTHONPATH: ${{ github.action_path }}/src
+      run: |
+        set -euo pipefail
+        if [ -z "$IN_BASE" ] || [ -z "$IN_HEAD" ]; then
+          echo "::error::base and head are empty; outside pull requests pass them explicitly"
+          exit 1
+        fi
+        read -r -a paths <<< "$IN_PATHS"
+        md="$RUNNER_TEMP/kicad-semdiff.md"
+        js="$RUNNER_TEMP/kicad-semdiff.json"
+        python3 -m kicad_semdiff git --repo "$IN_REPO" --base "$IN_BASE" --head "$IN_HEAD" \
+          --format md --heading "KiCad semantic diff" -o "$md" -- "${paths[@]}"
+        python3 -m kicad_semdiff git --repo "$IN_REPO" --base "$IN_BASE" --head "$IN_HEAD" \
+          --format json -o "$js" -- "${paths[@]}"
+        changed=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("true" if any(any(v for v in x["summary"].values()) for x in d) else "false")' "$js")
+        {
+          echo "changed=$changed"
+          echo "report=$md"
+          echo "json=$js"
+        } >> "$GITHUB_OUTPUT"
+        if [ "$IN_SUMMARY" = "true" ]; then cat "$md" >> "$GITHUB_STEP_SUMMARY"; fi
+
+    - if: inputs.comment == 'true' && github.event.pull_request.number
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ github.event.pull_request.number }}
+        REPORT: ${{ steps.diff.outputs.report }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        set -euo pipefail
+        marker='<!-- kicad-semdiff -->'
+        body_file="$RUNNER_TEMP/kicad-semdiff-comment.md"
+        {
+          echo "$marker"
+          # GitHub caps comments at 65536 characters; the job summary keeps the full report.
+          head -c 60000 "$REPORT"
+          if [ "$(wc -c < "$REPORT")" -gt 60000 ]; then echo; echo "… truncated, full report: $RUN_URL"; fi
+          echo
+          echo "<sub>[kicad-semdiff](https://github.com/anthony-firn/kicad-semdiff) · [run]($RUN_URL)</sub>"
+        } > "$body_file"
+        id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+               --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)
+        if [ -n "$id" ]; then
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F "body=@$body_file" > /dev/null \
+            || echo "::warning::could not update the comment (read-only token on a fork PR?)"
+        else
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F "body=@$body_file" > /dev/null \
+            || echo "::warning::could not comment (read-only token on a fork PR?)"
+        fi
+
+    - if: inputs.fail-on-change == 'true' && steps.diff.outputs.changed == 'true'
+      shell: bash
+      run: |
+        echo "::error::KiCad design changed semantically (fail-on-change is set)"
+        exit 1
