@@ -465,25 +465,43 @@ class _Instance:
     children: list[tuple[int, int]] = field(default_factory=list)  # (sheet index, instance index)
 
 
-def _resolve_sheet_file(parent_path: str, root_dir: str, name: str) -> str:
+MAX_SHEET_INSTANCES = 10_000
+MAX_SHEET_DEPTH = 64
+
+
+def _resolve_sheet_file(parent_path: str, root_dir: str, name: str) -> tuple[str | None, str]:
+    """The sheet file a sheet refers to, or (None, reason).
+
+    Only ``.kicad_sch`` files inside the project folder are read, so a crafted schematic
+    cannot pull other files on the machine into a report.
+    """
+    if not name.lower().endswith(".kicad_sch"):
+        return None, f"sheet file {name!r} is not a .kicad_sch file; skipped"
+    root = os.path.join(os.path.realpath(root_dir), "")  # with a trailing separator
+    inside = []
     for base in (os.path.dirname(parent_path), root_dir):
-        cand = os.path.normpath(os.path.join(base, name))
-        if os.path.exists(cand):
-            return cand
-    raise FileNotFoundError(f"sheet file {name!r} referenced from {parent_path} not found")
+        cand = os.path.realpath(os.path.join(base, name))
+        if cand.startswith(root):
+            inside.append(cand)
+    for cand in inside:
+        if os.path.isfile(cand):
+            return cand, ""
+    if not inside:
+        return None, f"sheet file {name!r} is outside the project folder; skipped"
+    return None, f"sheet file {name!r} not found; skipped"
 
 
 class Schematic:
     """A loaded hierarchy: the root sheet and every sheet instance below it."""
 
     def __init__(self, root_path: str):
-        self.root_path = os.path.abspath(root_path)
+        self.root_path = os.path.realpath(root_path)
         self.root_dir = os.path.dirname(self.root_path)
         self.screens: dict[str, Screen] = {}
         self.instances: list[_Instance] = []
         self.warnings: list[str] = []
         root = self._screen(self.root_path)
-        self._walk(root, "/" + root.uuid, "/", 0, True, set())
+        self._walk(root, "/" + root.uuid, "/", 0, True, frozenset())
         versions = sorted({s.version for s in self.screens.values()})
         for v in versions:
             if v not in SUPPORTED_VERSIONS:
@@ -498,17 +516,31 @@ class Schematic:
             self.screens[path] = parse_screen(path)
         return self.screens[path]
 
-    def _walk(self, scr: Screen, kiid: str, human: str, depth: int, on_board: bool, seen):
+    def _warn_once(self, msg: str) -> None:
+        if msg not in self.warnings:
+            self.warnings.append(msg)
+
+    def _walk(self, scr: Screen, kiid: str, human: str, depth: int, on_board: bool, seen: frozenset):
         idx = len(self.instances)
         inst = _Instance(scr, kiid, human, depth, on_board)
         self.instances.append(inst)
-        if scr.path in seen:
-            raise ValueError(f"recursive sheet reference to {scr.path}")
         seen = seen | {scr.path}
         for si, sh in enumerate(scr.sheets):
-            child = self._screen(_resolve_sheet_file(scr.path, self.root_dir, sh.file))
+            path, why = _resolve_sheet_file(scr.path, self.root_dir, sh.file)
+            if path is None:
+                self._warn_once(why)
+                continue
+            if path in seen:
+                self._warn_once(f"sheet file {sh.file!r} contains itself; skipped")
+                continue
+            if depth + 1 > MAX_SHEET_DEPTH:
+                self._warn_once(f"sheets nested deeper than {MAX_SHEET_DEPTH} levels; the rest skipped")
+                continue
+            if len(self.instances) >= MAX_SHEET_INSTANCES:
+                self._warn_once(f"more than {MAX_SHEET_INSTANCES} sheet instances; the rest skipped")
+                break
             ci = self._walk(
-                child, f"{kiid}/{sh.uuid}", f"{human}{sh.name}/", depth + 1,
+                self._screen(path), f"{kiid}/{sh.uuid}", f"{human}{sh.name}/", depth + 1,
                 on_board and sh.on_board, seen,
             )
             inst.children.append((si, ci))

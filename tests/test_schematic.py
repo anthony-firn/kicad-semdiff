@@ -112,3 +112,48 @@ def test_global_label_joins_sheets_and_wins_over_local(tmp_path):
     s.label("global", "VBUS", 20, 3.81)
     nets = nets_of(s.write(tmp_path, "t.kicad_sch"))
     assert nets["VBUS"] == {("R1", "2"), ("R2", "2")}
+
+
+def test_sheet_files_outside_the_project_are_not_read(tmp_path):
+    secret = Sheet()
+    secret.symbol("Device:R", "R_SECRET", "SECRET-VALUE", 0, 0)
+    secret.write(tmp_path, "secret.kicad_sch")
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "notes.txt").write_text("not a schematic")
+    root = Sheet()
+    root.sheet("Up", "../secret.kicad_sch", [])
+    root.sheet("Abs", str(tmp_path / "secret.kicad_sch"), [])
+    root.sheet("Txt", "notes.txt", [])
+    root.sheet("Missing", "gone.kicad_sch", [])
+    root.symbol("Device:R", "R1", "1k", 0, 0)
+    d = read_schematic(root.write(proj, "root.kicad_sch"))
+    assert set(d.components) == {"R1"}
+    assert sum("outside the project folder" in w for w in d.warnings) == 2  # ../ and absolute
+    assert any("not a .kicad_sch file" in w for w in d.warnings)
+    assert any("not found" in w for w in d.warnings)
+
+
+def test_self_reference_and_fan_out_are_bounded(tmp_path, monkeypatch):
+    import kicad_semdiff.schematic as sch
+
+    loop = Sheet()
+    loop.sheet("Again", "loop.kicad_sch", [])
+    loop.symbol("Device:R", "R1", "1k", 0, 0)
+    d = read_schematic(loop.write(tmp_path, "loop.kicad_sch"))
+    assert set(d.components) == {"R1"} and any("contains itself" in w for w in d.warnings)
+
+    monkeypatch.setattr(sch, "MAX_SHEET_INSTANCES", 50)
+    leaf = Sheet()
+    leaf.symbol("Device:R", "R2", "1k", 0, 0)
+    leaf.write(tmp_path, "leaf.kicad_sch")
+    mid = Sheet()
+    for i in range(10):
+        mid.sheet(f"L{i}", "leaf.kicad_sch", [], x=10 * i)
+    mid.write(tmp_path, "mid.kicad_sch")
+    top = Sheet()
+    for i in range(10):
+        top.sheet(f"M{i}", "mid.kicad_sch", [], x=10 * i)
+    s = sch.Schematic(top.write(tmp_path, "top.kicad_sch"))
+    assert len(s.instances) == 50
+    assert any("more than 50 sheet instances" in w for w in s.warnings)
