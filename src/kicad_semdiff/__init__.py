@@ -1,7 +1,7 @@
 """Semantic diff for KiCad 8/9 schematics and boards: components, values, footprints, BOM
 lines and net connectivity, resolved from the files without KiCad installed."""
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 from .diff import DesignDiff, diff_designs  # noqa: E402
 from .model import Component, Design, Net  # noqa: E402

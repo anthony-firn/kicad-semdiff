@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kicad-semdiff"
-version = "0.1.0"
+version = "0.1.1"
 description = "Semantic diff for KiCad 8/9 schematics and boards: parts, values, footprints, BOM and net connectivity"
 readme = "README.md"
 license = "Apache-2.0"
