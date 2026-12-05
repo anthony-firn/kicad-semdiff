@@ -110,6 +110,10 @@ def summary_line(d: DesignDiff) -> str:
         parts.append(_plural(len(d.bom), "BOM line") + " changed")
     if d.routing:
         parts.append(_plural(len(d.routing), "net") + " re-routed")
+    if d.board:
+        parts.append(_plural(len(d.board), "board change"))
+    if d.error:
+        return "could not be read"
     return "; ".join(parts) if parts else "no semantic changes"
 
 
@@ -134,6 +138,8 @@ def _details(title: str, rows: list[str], header: list[str] | None = None) -> li
 
 def markdown(d: DesignDiff, title: str) -> str:
     out = [f"#### {_code(title, cell=False)}", "", f"**{summary_line(d)}**", ""]
+    if d.error:
+        return "\n".join(out + [f"> ⚠️ {_code(d.error, cell=False)}", ""])
     if d.empty:
         out.append("No component, net or BOM changes (layout-only or cosmetic edits are not shown).")
         out.append("")
@@ -226,6 +232,8 @@ def markdown(d: DesignDiff, title: str) -> str:
 
 def text(d: DesignDiff, title: str) -> str:
     lines = [f"{title}: {summary_line(d)}"]
+    if d.error:
+        lines.append(f"  ! {d.error}")
     for c in d.added:
         lines.append(f"  + {c.ref}  {c.value}  {c.footprint}")
     for c in d.removed:

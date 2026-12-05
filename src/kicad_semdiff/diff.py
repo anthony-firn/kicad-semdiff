@@ -48,14 +48,11 @@ class DesignDiff:
     routing: list[dict] = field(default_factory=list)
     board: list[tuple[str, object, object]] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    error: str = ""  # set when a file could not be read; nothing else is filled in then
 
     @property
     def empty(self) -> bool:
-        return not any(
-            (self.added, self.removed, self.changed, self.reannotated, self.bom, self.nets_added,
-             self.nets_removed, self.nets_renamed, self.nets_changed, self.pin_moves,
-             self.routing, self.board)
-        )
+        return not any(self.summary().values())
 
     def summary(self) -> dict[str, int]:
         return {
@@ -70,6 +67,8 @@ class DesignDiff:
             "nets_changed": len(self.nets_changed),
             "pin_moves": len(self.pin_moves),
             "nets_rerouted": len(self.routing),
+            "board_changes": len(self.board),
+            "errors": 1 if self.error else 0,
         }
 
     def to_json(self) -> dict:
@@ -118,6 +117,7 @@ class DesignDiff:
             "routing": self.routing,
             "board": [{"what": w, "old": o, "new": n} for w, o, n in self.board],
             "warnings": self.warnings,
+            **({"error": self.error} if self.error else {}),
         }
 
 

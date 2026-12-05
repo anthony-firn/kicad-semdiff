@@ -11,8 +11,18 @@ KICAD_EXT = (".kicad_sch", ".kicad_pcb", ".kicad_pro")
 
 
 def _git(repo: str, *args: str, binary: bool = False):
-    res = subprocess.run(["git", "-C", repo, *args], capture_output=True, check=True)
+    res = subprocess.run(["git", "-C", repo, *args], capture_output=True)
+    if res.returncode != 0:
+        msg = res.stderr.decode("utf-8", "replace").strip()[:300]
+        raise RuntimeError(f"git {args[0]} failed: {msg}")
     return res.stdout if binary else res.stdout.decode("utf-8")
+
+
+def _safe_parts(path: str) -> list[str] | None:
+    parts = path.split("/")
+    if not path or path.startswith("/") or any(p in ("", ".", "..") for p in parts):
+        return None
+    return parts
 
 
 def changed_files(repo: str, base: str, head: str) -> list[str]:
@@ -71,10 +81,16 @@ def projects_for(changed: list[str], files_by_rev: list[set[str]]) -> list[Proje
 def export(repo: str, rev: str, files: list[str], dest: str) -> None:
     """Write ``files`` as they are at ``rev`` (or the working tree) under ``dest``."""
     for f in files:
-        target = os.path.join(dest, *f.split("/"))
+        parts = _safe_parts(f)
+        if parts is None:
+            continue
+        target = os.path.join(dest, *parts)
         os.makedirs(os.path.dirname(target), exist_ok=True)
         if rev == "WORKTREE":
-            with open(os.path.join(repo, *f.split("/")), "rb") as src:
+            path = os.path.join(repo, *parts)
+            if os.path.islink(path) or not os.path.isfile(path):
+                continue  # like git show, never follow a link out of the repository
+            with open(path, "rb") as src:
                 data = src.read()
         else:
             data = _git(repo, "show", f"{rev}:{f}", binary=True)

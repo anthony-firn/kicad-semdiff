@@ -48,9 +48,22 @@ def _emit(results: list[tuple[str, DesignDiff]], fmt: str, heading: str | None, 
         out.write(render.text(d, title) + "\n")
 
 
+def _failed(kind: str, old: str, new: str, err: Exception) -> DesignDiff:
+    """A result row for a file that could not be read, instead of a traceback."""
+    msg = f"could not read: {type(err).__name__}: {err}"
+    return DesignDiff(kind=kind, old_source=old, new_source=new, error=msg[:500])
+
+
+def _diff_files(kind: str, old: str | None, new: str | None) -> DesignDiff:
+    try:
+        return diff_designs(read_design(old, kind), read_design(new, kind))
+    except Exception as err:  # one unreadable project must not hide the others
+        return _failed(kind, old or "", new or "", err)
+
+
 def cmd_diff(a) -> int:
     kind = _kind_of(a.new if a.new else a.old)
-    d = diff_designs(read_design(a.old, kind), read_design(a.new, kind))
+    d = _diff_files(kind, a.old, a.new)
     _emit([(os.path.basename(a.new), d)], a.format, a.heading, a.out)
     return 1 if a.exit_code and not d.empty else 0
 
@@ -76,14 +89,16 @@ def cmd_git(a) -> int:
     projects = gitio.projects_for(changed, [base_files, head_files])
     results: list[tuple[str, DesignDiff]] = []
     with tempfile.TemporaryDirectory(prefix="kicad-semdiff-") as tmp:
-        for rev, files, sub in ((base, base_files, "base"), (head, head_files, "head")):
-            for proj in projects:
-                prefix = proj.directory + "/" if proj.directory else ""
-                wanted = [f for f in files if f.startswith(prefix) and f.endswith(gitio.KICAD_EXT)]
-                gitio.export(repo, rev, wanted, os.path.join(tmp, sub))
         for proj in projects:
             prefix = proj.directory + "/" if proj.directory else ""
             touched = {c.rsplit(".", 1)[-1] for c in changed if c.startswith(prefix)}
+            try:
+                for rev, files, sub in ((base, base_files, "base"), (head, head_files, "head")):
+                    wanted = [f for f in files if f.startswith(prefix) and f.endswith(gitio.KICAD_EXT)]
+                    gitio.export(repo, rev, wanted, os.path.join(tmp, sub))
+            except Exception as err:
+                results.append((proj.schematic, _failed("schematic", base, head, err)))
+                continue
             for kind, rel in (("schematic", proj.schematic), ("pcb", proj.pcb)):
                 # Any changed sheet re-diffs the whole hierarchy; the board only when it changed.
                 if ("kicad_sch" if kind == "schematic" else "kicad_pcb") not in touched:
@@ -92,7 +107,7 @@ def cmd_git(a) -> int:
                 new = os.path.join(tmp, "head", *rel.split("/"))
                 if not os.path.exists(old) and not os.path.exists(new):
                     continue
-                d = diff_designs(read_design(old, kind), read_design(new, kind))
+                d = _diff_files(kind, old, new)
                 d.old_source, d.new_source = f"{base[:12]}:{rel}", f"{head[:12]}:{rel}"
                 results.append((rel, d))
     _emit(results, a.format, a.heading, a.out)
@@ -114,7 +129,7 @@ def cmd_roundtrip(a) -> int:
         again = sexpr.dumps(sexpr.loads(data.decode("utf-8"))).encode("utf-8")
         ok = again == data
         bad += not ok
-        print(f"{'ok  ' if ok else 'FAIL'} {f} ({len(data)} bytes)")
+        print(f"{'ok  ' if ok else 'FAIL'} {render.visible(f)} ({len(data)} bytes)")
     return 1 if bad else 0
 
 
@@ -131,11 +146,31 @@ def cmd_set_field(a) -> int:
     doc = sexpr.load(a.file)
     n = edit.set_field(doc, a.ref, a.field, a.value)
     if n == 0:
-        print(f"error: no {a.field!r} field found on {a.ref}", file=sys.stderr)
+        print(render.visible(f"error: no {a.field!r} field found on {a.ref}"), file=sys.stderr)
         return 1
     sexpr.dump(doc, a.write or a.file)
-    print(f"set {a.field} of {a.ref} to {a.value!r} ({n} place{'s' if n != 1 else ''})")
+    print(render.visible(f"set {a.field} of {a.ref} to {a.value!r} ({n} place{'s' if n != 1 else ''})"))
     return 0
+
+
+def _run(a) -> int:
+    try:
+        if getattr(a, "output", None):
+            with open(a.output, "w", encoding="utf-8") as fh:
+                a.out = fh
+                return a.fn(a)
+        a.out = sys.stdout
+        return a.fn(a)
+    except SystemExit as err:
+        if isinstance(err.code, str):  # our own "error: ..." messages
+            print(render.visible(err.code), file=sys.stderr)
+            return 2
+        raise
+    except Exception as err:
+        # Names and text from files are escaped, so a crafted file name cannot start a log
+        # line with "::error" (a workflow command) or send terminal control sequences.
+        print(f"kicad-semdiff: error: {type(err).__name__}: {render.visible(err)}", file=sys.stderr)
+        return 2
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -189,13 +224,7 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--write", "-w", help="write the result here instead of over FILE")
     sp.set_defaults(fn=cmd_set_field)
 
-    a = p.parse_args(argv)
-    if getattr(a, "output", None):
-        with open(a.output, "w", encoding="utf-8") as fh:
-            a.out = fh
-            return a.fn(a)
-    a.out = sys.stdout
-    return a.fn(a)
+    return _run(p.parse_args(argv))
 
 
 if __name__ == "__main__":
