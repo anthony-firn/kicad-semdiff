@@ -118,12 +118,19 @@ other people read.
 - The action runs its Python with `-I` from an empty temporary folder, so no module in the
   checkout can replace its code or the standard library.
 - Every string from a design file (values, footprints, references, pins, net and field names,
-  paths) is shown inside a Markdown code span, with newlines, control, bidi and zero-width
-  characters shown as escapes, so it cannot turn into links, images, HTML or @mentions. CI renders
-  [16 hostile strings](tests/crafted.py) through GitHub's own Markdown API to check this.
+  paths) is shown inside a Markdown code span, so it cannot turn into links, images, HTML or
+  @mentions. Newlines, control, bidi, zero-width and other invisible characters and combining
+  marks are shown as escapes (`\n`, `\u202e`), and a backslash from the file is shown doubled, so
+  an escape cannot be faked. CI renders [18 hostile strings](tests/crafted.py) through GitHub's
+  own Markdown API to check this.
 - Sheet files must resolve to `.kicad_sch` files inside the project folder, and symlinks in the
   working tree are not followed.
-- It only edits a comment that `github-actions[bot]` wrote with its marker.
+- It only edits an earlier comment that starts with its marker and was written by the login in
+  `comment-author`, which is `github-actions[bot]` by default. If you pass another
+  `github-token`, set `comment-author` to that token's own login, as a fixed string. Never set it
+  from a value the pull request controls, such as `github.actor` or anything in
+  `github.event.pull_request`: the author of the pull request could then plant a comment the
+  report would be written into.
 
 ## Checked against KiCad itself
 
@@ -190,6 +197,8 @@ comparison with KiCad needs KiCad 9 (`kicad-cli` and its `pcbnew` Python module)
   untested. No Altium, OrCAD or Eagle yet.
 - Buses are not resolved: nets that meet only through a bus are reported separately (with a warning).
 - Text variables (`${VAR}`) in labels and values are not expanded.
+- Hierarchies stop, with a warning, at 64 levels, 10,000 sheet instances or 500,000 symbol, pin,
+  wire and label instances. Real boards are far below that (the largest fixture uses 1,712).
 - Not diffed: graphics, text notes, symbol/footprint geometry, pad shapes, zones and fills, DRC/ERC
   results, net classes, and positions on the schematic. Copper routing is summarised per net
   (length, via count), not shown.
