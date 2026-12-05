@@ -36,7 +36,7 @@ def test_diff_with_itself_is_empty(name):
 
 # Boards whose PCB is in sync with the schematic upstream: our schematic netlist must
 # equal the pad nets KiCad stored in the board, names included.
-@pytest.mark.parametrize("name", ["adf4158", "mikoto", "bfo9000", "paw3395"])
+@pytest.mark.parametrize("name", ["adf4158", "mikoto", "bfo9000", "paw3395", "guitarpedal-stm32"])
 def test_schematic_nets_match_board_pad_nets(name):
     base = fixture_dir(name)
     fx = BY_NAME[name]

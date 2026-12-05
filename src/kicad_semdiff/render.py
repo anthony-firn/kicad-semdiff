@@ -133,8 +133,15 @@ def markdown(d: DesignDiff, title: str) -> str:
         other.append(f"| added | {_code(nc.new_name)} | {_pins(nc.nodes)} |")
     for nc in d.nets_removed:
         other.append(f"| removed | {_code(nc.old_name)} | {_pins(nc.nodes)} |")
+    new_refs = {c.ref for c in d.added}
+    gone_refs = {c.ref for c in d.removed}
+    explained = 0
     for nc in d.nets_changed:
-        if nc.old_name and nc.old_name != nc.new_name:
+        renamed = nc.old_name and nc.old_name != nc.new_name
+        if not renamed and all(r in new_refs for r, _ in nc.added) and all(r in gone_refs for r, _ in nc.removed):
+            explained += 1  # already shown in the Connections column above
+            continue
+        if renamed:
             name = f"{_code(nc.old_name)} → {_code(nc.new_name)}"
         else:
             name = _code(nc.new_name)
@@ -145,6 +152,8 @@ def markdown(d: DesignDiff, title: str) -> str:
             delta.append("−" + _pins(nc.removed))
         other.append(f"| changed | {name} | {' / '.join(delta)} |")
     out += _details("Nets", other, ["", "Net", "Pins"])
+    if explained:
+        out.append(f"{_plural(explained, 'net')} changed only by the pins of parts added or removed above.\n")
 
     bom_rows = []
     for b in d.bom:
