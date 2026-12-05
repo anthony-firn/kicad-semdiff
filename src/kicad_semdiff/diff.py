@@ -229,8 +229,13 @@ def diff_designs(old: Design, new: Design) -> DesignDiff:
             })
 
     # ---- nets ------------------------------------------------------------------------
-    def tr(nodes):  # old pins in new reference names
-        return frozenset((ref_map.get(r, r), p) for r, p in nodes)
+    # Old pins in new reference names. A removed part whose reference was reused by a
+    # re-annotated one keeps a distinct name so their pins are not confused.
+    taken = set(ref_map.values())
+    old_name = {r: ref_map.get(r, f"{r} (old)" if r in taken else r) for r in old.components}
+
+    def tr(nodes):
+        return frozenset((old_name.get(r, r), p) for r, p in nodes)
 
     old_nets = [(n, tr(n.nodes)) for n in old.nets if not _is_disconnected(n)]
     new_nets = [(n, frozenset(n.nodes)) for n in new.nets if not _is_disconnected(n)]
@@ -319,10 +324,10 @@ def diff_designs(old: Design, new: Design) -> DesignDiff:
             [(p, new_pin_net.get((r, p), NOT_CONNECTED)) for (r, p) in new_pin_net if r == c.ref],
             key=lambda t: natural_key(t[0]),
         )
-    inv = {v: k for k, v in ref_map.items()}
     for c in out.removed:
+        mine = old_name.get(c.ref, c.ref)
         out.old_pins[c.ref] = sorted(
-            [(p, old_pin_net.get((r, p), NOT_CONNECTED)) for (r, p) in old_pin_net if inv.get(r, r) == c.ref],
+            [(p, old_pin_net[(r, p)]) for (r, p) in old_pin_net if r == mine],
             key=lambda t: natural_key(t[0]),
         )
 

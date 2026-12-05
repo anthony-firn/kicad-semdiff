@@ -8,16 +8,25 @@ MAX_ROWS = 40
 MAX_PINS = 12
 
 
+def _plain(s: object) -> str:
+    """Text from a design file, made inert for a GitHub comment: no HTML, no @mentions,
+    no table breaks."""
+    s = "" if s is None else str(s)
+    return (s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace("@", "&#64;").replace("|", "&#124;").replace("\n", " ").replace("\r", " "))
+
+
 def _code(s: object) -> str:
     s = "" if s is None else str(s)
     if s == "":
         return "*(empty)*"
-    s = s.replace("|", "\\|").replace("\n", " ")
-    return f"`{s}`" if "`" not in s else s
+    if "`" in s or "|" in s:
+        return f"<code>{_plain(s)}</code>"
+    return f"`{s}`"
 
 
 def _pins(nodes, limit=MAX_PINS) -> str:
-    items = [f"{r}.{p}" for r, p in nodes]
+    items = [_plain(f"{r}.{p}") for r, p in nodes]
     text = ", ".join(items[:limit])
     if len(items) > limit:
         text += f", … (+{len(items) - limit})"
@@ -81,27 +90,26 @@ def _details(title: str, rows: list[str], header: list[str] | None = None) -> li
 
 
 def markdown(d: DesignDiff, title: str) -> str:
-    out = [f"#### {title}", "", f"**{summary_line(d)}**", ""]
+    out = [f"#### {_plain(title)}", "", f"**{summary_line(d)}**", ""]
     if d.empty:
         out.append("No component, net or BOM changes (layout-only or cosmetic edits are not shown).")
         out.append("")
     comp_rows = []
     for c in d.added:
         pins = d.new_pins.get(c.ref, [])
-        conn = ", ".join(f"{p}→{_code(n)}" for p, n in pins[:MAX_PINS])
+        conn = ", ".join(f"{_plain(p)}→{_code(n)}" for p, n in pins[:MAX_PINS])
         if len(pins) > MAX_PINS:
             conn += f", … (+{len(pins) - MAX_PINS})"
-        comp_rows.append(f"| ➕ | {c.ref} | {_code(c.value)} · {_code(c.footprint)} | {conn} |")
+        comp_rows.append(f"| ➕ | {_plain(c.ref)} | {_code(c.value)} · {_code(c.footprint)} | {conn} |")
     for c in d.removed:
         pins = d.old_pins.get(c.ref, [])
-        conn = ", ".join(f"{p}→{_code(n)}" for p, n in pins[:MAX_PINS])
+        conn = ", ".join(f"{_plain(p)}→{_code(n)}" for p, n in pins[:MAX_PINS])
         if len(pins) > MAX_PINS:
             conn += f", … (+{len(pins) - MAX_PINS})"
-        comp_rows.append(f"| ➖ | {c.ref} | {_code(c.value)} · {_code(c.footprint)} | was {conn} |" if conn
-                         else f"| ➖ | {c.ref} | {_code(c.value)} · {_code(c.footprint)} | |")
+        comp_rows.append(f"| ➖ | {_plain(c.ref)} | {_code(c.value)} · {_code(c.footprint)} | {'was ' + conn if conn else ''} |")
     groups: dict[tuple, list[str]] = {}
     for c in d.changed:
-        ref = c.ref if c.ref == c.old_ref else f"{c.old_ref} → {c.ref}"
+        ref = _plain(c.ref if c.ref == c.old_ref else f"{c.old_ref} → {c.ref}")
         groups.setdefault(tuple(c.changes), []).append(ref)
     for changes, refs in groups.items():
         what = "; ".join(f"{w}: {_code(o)} → {_code(n)}" for w, o, n in changes)
@@ -109,7 +117,7 @@ def markdown(d: DesignDiff, title: str) -> str:
         comp_rows.append(f"| ✏️ | {shown} | {what} | |")
     reann = [(o, n) for o, n in d.reannotated if not any(c.ref == n for c in d.changed)]
     if reann:
-        text = ", ".join(f"{o}→{n}" for o, n in reann[:60])
+        text = ", ".join(_plain(f"{o}→{n}") for o, n in reann[:60])
         if len(reann) > 60:
             text += f", … (+{len(reann) - 60})"
         comp_rows.append(f"| 🔁 | re-annotated | {text} | |")
@@ -142,9 +150,9 @@ def markdown(d: DesignDiff, title: str) -> str:
     for b in d.bom:
         refs = []
         if b["refs_added"]:
-            refs.append("+" + ", ".join(b["refs_added"]))
+            refs.append("+" + _plain(", ".join(b["refs_added"])))
         if b["refs_removed"]:
-            refs.append("−" + ", ".join(b["refs_removed"]))
+            refs.append("−" + _plain(", ".join(b["refs_removed"])))
         bom_rows.append(
             f"| {_code(b['value'])} | {_code(b['footprint'])} | {b['old_qty']} → {b['new_qty']} | {' '.join(refs)} |"
         )
@@ -158,7 +166,7 @@ def markdown(d: DesignDiff, title: str) -> str:
     board_rows = [f"| {w} | {_code(o)} | {_code(n)} |" for w, o, n in d.board]
     out += _details("Board", board_rows, ["", "Was", "Now"])
     for w in d.warnings:
-        out.append(f"> ⚠️ {w}")
+        out.append(f"> ⚠️ {_plain(w)}")
     if d.warnings:
         out.append("")
     return "\n".join(out)

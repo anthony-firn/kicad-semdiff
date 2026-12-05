@@ -106,3 +106,23 @@ def test_pcb_move_rotate_flip():
     d = diff_designs(a, b)
     what = [w for w, _, _ in d.changed[0].changes]
     assert what == ["side", "moved", "rotation"]
+
+
+def test_removed_part_whose_ref_is_reused_keeps_its_own_pins():
+    a = design([R("R1"), R("R2"), R("C1")], BASE_NETS)
+    # R2 is deleted; R1 is re-annotated as R2 (same stable id as old R1).
+    nets = {"VCC": [("R2", "1")], "GND": [("R2", "2"), ("C1", "2")], "/SDA": [("C1", "1")]}
+    b = design([R("R2", key="/k/R1"), R("C1")], nets)
+    d = diff_designs(a, b)
+    assert d.reannotated == [("R1", "R2")]
+    assert [c.ref for c in d.removed] == ["R2"]
+    assert d.old_pins["R2"] == [("1", "VCC"), ("2", "/SDA")]
+    assert not d.pin_moves
+
+
+def test_markdown_makes_file_text_inert():
+    a = design([R("R1")], {})
+    b = design([R("R1", value="<img src=x> @someone | `x`")], {})
+    md = markdown(diff_designs(a, b), "board.kicad_sch")
+    assert "<img" not in md and "@someone" not in md
+    assert "&#64;someone" in md

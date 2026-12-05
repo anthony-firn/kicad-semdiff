@@ -232,6 +232,92 @@
      "bytes": 74016
     }
    ]
+  },
+  {
+   "name": "guitarpedal-stm32",
+   "repo": "GuitarML/GuitarPedalSTM32",
+   "commit": "72dfd26114fa515f8440eb86c7d32173be304a98",
+   "license": "MIT",
+   "license_files": [
+    "LICENSE.txt"
+   ],
+   "schematic": "hardware/STM32H7B0_GuitarPedal/STM32H7_GuitarPedal.kicad_sch",
+   "pcb": "hardware/STM32H7B0_GuitarPedal/STM32H7_GuitarPedal.kicad_pcb",
+   "files": [
+    {
+     "path": "hardware/STM32H7B0_GuitarPedal/Audio_Input_Buffer.kicad_sch",
+     "sha256": "4464b896eb0d0ff4bd765e99f72f7876c1d85b75cb944af743ac22451471af72",
+     "bytes": 95514
+    },
+    {
+     "path": "hardware/STM32H7B0_GuitarPedal/Audio_Output_Buffer.kicad_sch",
+     "sha256": "963406dbb8155502ac7da54d5a46a856e5238ac15b387422bd8b1b28e3a615e9",
+     "bytes": 56546
+    },
+    {
+     "path": "hardware/STM32H7B0_GuitarPedal/Audio_True_Bypass_Stereo.kicad_sch",
+     "sha256": "6476128028a944af047b1b94ec8b21cd7413eb3e5a6eea7f8ae57c8575775ce9",
+     "bytes": 278
+    },
+    {
+     "path": "hardware/STM32H7B0_GuitarPedal/Controls.kicad_sch",
+     "sha256": "2f1879d52764ea21359813e7acba5137624cc5e7949fb91fe3fbb820254811ad",
+     "bytes": 77478
+    },
+    {
+     "path": "hardware/STM32H7B0_GuitarPedal/Midi_InOut.kicad_sch",
+     "sha256": "01f97b654784ca62c89a60f87feca5f3e8870ad75b9b797ceaae82580992eca3",
+     "bytes": 55080
+    },
+    {
+     "path": "hardware/STM32H7B0_GuitarPedal/Power.kicad_sch",
+     "sha256": "323661697fc4923b6096beb0716c4e27e458b2f0227aeba25c1c6df7c0783d23",
+     "bytes": 132722
+    },
+    {
+     "path": "hardware/STM32H7B0_GuitarPedal/STM32H7_GuitarPedal.kicad_pcb",
+     "sha256": "f58deed5cb9b02ec5e05e1aa9f59656678986ab5a9a2ae1c3069ab1b77a0aaa6",
+     "bytes": 1800086
+    },
+    {
+     "path": "hardware/STM32H7B0_GuitarPedal/STM32H7_GuitarPedal.kicad_pro",
+     "sha256": "9228ea735c00e9483963bb13357ae50c87f762f8faba1ce95266647be62cad08",
+     "bytes": 20104
+    },
+    {
+     "path": "hardware/STM32H7B0_GuitarPedal/STM32H7_GuitarPedal.kicad_sch",
+     "sha256": "2edea57a4088c0d1485fda356d5c4ba8cbb4fc515ae794da3dc7f556c96871a9",
+     "bytes": 283114
+    }
+   ]
+  },
+  {
+   "name": "ts-rat-pedal",
+   "repo": "GuitarML/GuitarPedalPCBs",
+   "commit": "e2fa7e1e22f4939215cfbb1d5a3df2a66068275e",
+   "license": "MIT",
+   "license_files": [
+    "LICENSE"
+   ],
+   "schematic": "TS_Rat_Combo_1590bb/jack_pedal.kicad_sch",
+   "pcb": "TS_Rat_Combo_1590bb/jack_pedal.kicad_pcb",
+   "files": [
+    {
+     "path": "TS_Rat_Combo_1590bb/jack_pedal.kicad_pcb",
+     "sha256": "568dd13f3c0fa9c7904beab25d59bb81524a6bf5c466b5f4c79f71e1f11b02a1",
+     "bytes": 1140728
+    },
+    {
+     "path": "TS_Rat_Combo_1590bb/jack_pedal.kicad_pro",
+     "sha256": "860cd6c7cff9514abe06bd93335e170c34e1114b5de6835986e513bd3062053e",
+     "bytes": 15168
+    },
+    {
+     "path": "TS_Rat_Combo_1590bb/jack_pedal.kicad_sch",
+     "sha256": "e8f148db0bdb6a6d92b13cd07728cd2480ecb344afe558823799f91c59f5981b",
+     "bytes": 215544
+    }
+   ]
   }
  ]
 }
