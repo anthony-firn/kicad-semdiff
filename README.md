@@ -5,6 +5,8 @@ footprints, BOM lines and which pins are on which net.** It reads KiCad 8/9 `.ki
 `.kicad_pcb` files directly (no KiCad install needed), compares two git revisions, and a GitHub
 Action posts the result on the pull request.
 
+[![CI](https://github.com/anthony-firn/kicad-semdiff/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/anthony-firn/kicad-semdiff/actions/workflows/ci.yml?query=branch%3Amain)
+
 Text diffs of KiCad files are unreadable, and the open-source picture diffs (KiRI, KiDiff,
 kicadiff) show *where* something moved but not *what it means electrically*. kicad-semdiff resolves
 the schematic's connectivity the way KiCad does, then compares nets by their pins, so a renamed net
